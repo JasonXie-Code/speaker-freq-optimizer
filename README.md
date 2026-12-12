@@ -1,411 +1,65 @@
-# 音箱频响优化工具 / Speaker Frequency Response Optimization Tool
+# 音箱频响优化工具 · Speaker Frequency Optimizer
 
-[English](#english) | [中文](#chinese)
+[下载 Windows x64 版](https://github.com/JasonXie-Code/speaker-freq-optimizer/releases/download/v1.0.0/SpeakerFreqOptimizer-1.0.0-windows-x64.exe) · [版本与校验文件](https://github.com/JasonXie-Code/speaker-freq-optimizer/releases/tag/v1.0.0) · [English](#english)
 
-<div id="chinese">
+用听音位置录制的粉红噪声估计频响，生成 15 段和 31 段 EQ，播放自己的音乐对比效果。分析服务和试听在本机运行，无需注册、云端处理或专用硬件。
 
-## 项目简介
+## Windows 快速开始
 
-基于粉红噪声的专业音箱频响分析与EQ校正工具，提供实时频响分析、智能EQ调节建议、音频试听和5频段音箱问题诊断功能。
+1. 下载 Release 中的 `SpeakerFreqOptimizer-1.0.0-windows-x64.exe`。单文件便携版已包含 Python、音频解码库和网页。可在 PowerShell 中运行 `Get-FileHash .\SpeakerFreqOptimizer-1.0.0-windows-x64.exe`，与同版 `SHA256SUMS.txt` 核对。
+2. 双击运行，保持启动窗口开启。首次启动需要解包，默认浏览器随后会打开。若未自动打开，复制窗口中的本机地址到 Chrome 或 Edge。默认使用 `http://127.0.0.1:8088/`，端口被占用时自动选择可用端口。
+3. 完成后关闭启动窗口或按 Ctrl+C。关闭浏览器标签页不会停止本地服务。
 
-### 主要特性
+## 怎样测量
 
-- **智能频响分析**：支持WAV、MP3、FLAC等多种音频格式，最多可同时分析10个文件
-- **双算法模式**：
-  - 平滑优化算法：减少400Hz以上频段共鸣，听感更自然（推荐）
-  - 精确校正算法：严格按测量数据校正，适合专业监听
-- **精确EQ调节**：15段和31段专业EQ，基于Web Audio API标准双二阶峰值滤波器
-- **实时预览**：拖拽调节EQ参数，图表同步更新预测效果
-- **音频试听**：上传测试音频，实时体验EQ效果，支持无缝切换
-- **5频段诊断**：超低频/低频/中频/高频/超高频专项问题诊断
-- **智能音量匹配**：基于ISO 226等响度曲线的智能音量补偿
-- **数据导出**：CSV格式导出EQ设置，可直接导入其他音频设备
+- 用待测音箱播放粉红噪声，尽量关闭系统音效、自动增益和降噪。在听音位置录制至少 1 秒，建议 10 秒以上，优先用 48 kHz 无损 WAV 或 FLAC。
+- 每次选择 1–10 个文件，请求总大小不超过 200 MB，支持 44.1–384 kHz。声道会合并为单声道。静音、明显削波、声道严重相消和过短文件会跳过并列出原因。MP3 等有损录音可能有高频损失。检测到明显高频截断时，整批仅使用共同有效频带。
+- 点击“开始分析”，查看原始偏差、两套预测曲线、相对 1 kHz 的 −6 dB 范围和五频段诊断。结果同时受音箱、房间和麦克风影响。诊断是提示，校正效果需要复测。
+- 选择平滑或精确算法，设置目标范围后点击“重新优化 EQ”。范围外的中心频段设为 0 dB，相邻滤波器仍会有自然延伸。可拖动滑块或双击数值修改，重置恢复最近一次成功优化的建议。
+- 选择试听音频，在原声、15 段、31 段间切换。试听只作用于本页播放的文件，不能直接监听麦克风或修改系统音效。导出的 CSV 包含频点和增益，不含试听音量、预衰减和限幅。请核对外部设备的频点、Q 值和增益余量。
 
-### 技术特点
+## 处理方法
 
-- **标准化算法**：使用Web Audio API标准实现，与专业音频设备兼容
-- **频率下潜优化**：精确计算-6dB频率极限，评估音箱延伸性能
-- **人耳感知模型**：基于ISO 226等响度曲线，确保不同EQ设置下音量一致
-- **无损音频处理**：-12dB预衰减防止削波，保证音频质量
+在各文件原始采样率上使用 Welch 功率谱估计，周期 Hann 窗、50% 重叠。48 kHz 长录音使用 65536 点窗口，随后按倍频程平滑并对齐到统一频率轴。使用粉红噪声的 1/f 功率参考，各录音以 1 kHz 对齐后平均偏差。
 
-## 安装指南
+15 段（Q 2.15）和 31 段（Q 4.31）独立拟合串联峰值滤波器，增益限制 ±12 dB。平滑模式对 400 Hz 以上的邻段变化附加约束。算法、图表和试听使用同一播放采样率。三条音频路径交叉淡化，按加权频响估计相对响度，整条滤波器链的峰值用于动态预衰减。支持 AudioWorklet 时还会监测输出采样峰值并对瞬态限幅。响度匹配为估计值。
 
-### 环境要求
+## 源码运行和测试
 
-- Python 3.8+
-- 现代浏览器（支持Web Audio API）
-- 8GB RAM（推荐）
+已验证 Python 3.10 x64。以下为 Windows PowerShell 命令。
 
-### 快速安装
-
-```bash
-# 克隆项目
+```powershell
 git clone https://github.com/JasonXie-Code/speaker-freq-optimizer.git
 cd speaker-freq-optimizer
-
-# 创建虚拟环境
-python -m venv venv
-
-# 激活虚拟环境
-# Windows:
-venv\Scripts\activate
-# macOS/Linux:
-source venv/bin/activate
-
-# 安装依赖
-pip install -r requirements.txt
-
-# 启动应用
-python app.py
+py -3.10 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe app.py
 ```
 
-访问 http://localhost:8088 开始使用
+macOS 或 Linux 可用 `python3 -m venv .venv` 和 `.venv/bin/python`。可选参数 `--no-browser` 和 `--port 0` 分别用于关闭自动打开网页和自动分配端口。
 
-### Docker 部署（可选）
-
-```bash
-# 构建镜像
-docker build -t speaker-freq-optimizer .
-
-# 运行容器
-docker run -p 8088:8088 speaker-freq-optimizer
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest tests -q
+# 浏览器测试需要 Node.js、Chrome，也可以设置 $env:BROWSER_CHANNEL='msedge'
+npm install --no-save --no-package-lock playwright-core@1.56.1
+.\.venv\Scripts\python.exe tests/browser_check.py
+.\.venv\Scripts\python.exe build_windows.py
+.\.venv\Scripts\python.exe tests/browser_check.py dist/SpeakerFreqOptimizer-1.0.0-windows-x64.exe
 ```
 
-## 使用指南
+## API
 
-### 1. 音频分析
+- `POST /api/analyze` 接收 multipart 表单。重复使用 `audio_files` 字段上传录音。结果包含 `files_processed`、`warnings`、`chart_data`、`speaker_issues`、`eq_suggestions` 和 `frequency_limits`。
+- `POST /api/reoptimize` 接收 JSON，使用上次返回的 `chart_data.frequencies` 和 `chart_data.measured_spectrum_diff` 作为顶层同名字段。两种接口均返回数值数组 `eq_15_settings`、`eq_31_settings` 及 `algorithm_used`。
+- 两个接口都接受 `sample_rate`（播放采样率，默认 48000）、`enable_smoothing`（默认 true）、`target_low_freq`（默认 20）和 `target_high_freq`（默认 20000）。输入错误返回 HTTP 400，上传过大返回 413，响应含 `success: false` 和 `error`。
 
-1. 准备粉红噪声录音文件（WAV/MP3/FLAC格式）
-2. 上传1-10个音频文件，系统会自动平均处理
-3. 选择算法模式（推荐使用平滑优化算法）
-4. 点击"开始分析"
+## English
 
-### 2. EQ调节
+[Download the Windows x64 executable](https://github.com/JasonXie-Code/speaker-freq-optimizer/releases/download/v1.0.0/SpeakerFreqOptimizer-1.0.0-windows-x64.exe) or run `python app.py` after installing `requirements.txt` in a virtual environment. Leave the console open while using the local web interface. Close it to stop the server.
 
-- **实时调节**：拖拽滑块调节各频段增益（±12dB）
-- **精确输入**：双击数值标签直接输入精确值
-- **快速操作**：重置、归零、导出功能
-- **分页浏览**：15段EQ显示8个频段/页，31段EQ显示8个频段/页
+Record pink noise at your listening position. Use 1–10 recordings, preferably lossless WAV or FLAC at 48 kHz for 10 seconds or longer. The minimum is one second at 44.1 kHz. The combined request limit is 200 MB. Check the warnings for skipped recordings and restricted bandwidth.
 
-### 3. 目标频率范围
+The tool estimates the combined speaker, room and microphone response, independently fits 15- and 31-band EQs, and displays predicted curves and five-band diagnostics. Select smooth or precise fitting and a frequency range. Outside band centers stay at 0 dB. Compare your own music with and without EQ in the browser, adjust gains, and export CSV. Playback gain and peak protection are local to the preview and are not exported. Measure again to verify the result.
 
-设定EQ优化的频率范围，超出范围的频段将不做处理：
-- 低频下潜：20-1000Hz（建议根据音箱规格设置）
-- 高频延伸：1000-20000Hz（建议根据音箱规格设置）
-
-### 4. 音频试听
-
-1. 上传测试音频文件
-2. 选择EQ模式：无EQ、15段EQ、31段EQ
-3. 实时听音对比，无缝切换
-4. 音量自动匹配，确保公平对比
-
-### 5. 数据导出
-
-- 单独导出15段或31段EQ设置
-- 导出全部设置到CSV文件
-- 可直接导入支持标准EQ格式的设备
-
-## 技术架构
-
-### 后端技术栈
-
-- **Python Flask**：Web服务框架
-- **librosa**：音频信号处理
-- **scipy**：科学计算和滤波器设计
-- **numpy**：数值计算
-
-### 前端技术栈
-
-- **Web Audio API**：实时音频处理
-- **SVG**：高质量频响图表渲染
-- **响应式设计**：支持桌面和移动设备
-
-### 核心算法
-
-- **频谱分析**：Welch方法功率谱密度估计
-- **EQ滤波器**：标准双二阶峰值滤波器（IIR）
-- **音量补偿**：基于ISO 226等响度曲线
-- **平滑算法**：自适应频谱平滑，减少中高频共鸣
-
-## API文档
-
-### POST /api/analyze
-音频分析接口
-
-**请求参数：**
-- `audio_files`: 音频文件列表
-- `enable_smoothing`: 是否启用平滑算法（可选，默认true）
-
-**响应格式：**
-```json
-{
-  "success": true,
-  "eq_suggestions": {
-    "eq_15": [...],
-    "eq_31": [...]
-  },
-  "chart_data": {...},
-  "frequency_limits": {...},
-  "speaker_issues": [...]
-}
-```
-
-### POST /api/reoptimize
-EQ重新优化接口
-
-**请求参数：**
-```json
-{
-  "frequencies": [...],
-  "measured_spectrum_diff": [...],
-  "target_low_freq": 20,
-  "target_high_freq": 20000,
-  "enable_smoothing": true
-}
-```
-
-## 贡献指南
-
-欢迎提交问题和改进建议！
-
-### 开发环境设置
-
-```bash
-# 克隆开发分支
-git clone -b develop https://github.com/JasonXie-Code/speaker-freq-optimizer.git
-
-# 安装开发依赖
-pip install -r requirements-dev.txt
-
-# 运行测试
-python -m pytest tests/
-
-# 代码格式化
-black . && flake8 .
-```
-
-### 提交规范
-
-- 功能：`feat: 添加新功能描述`
-- 修复：`fix: 修复问题描述`
-- 文档：`docs: 更新文档`
-- 优化：`perf: 性能优化`
-
-## 许可证
-
-MIT License - 详见 [LICENSE](LICENSE) 文件
-
-## 问题反馈
-
-- **Issues**: [GitHub Issues](https://github.com/JasonXie-Code/speaker-freq-optimizer/issues)
-- **讨论**: [GitHub Discussions](https://github.com/JasonXie-Code/speaker-freq-optimizer/discussions)
-
----
-
-</div>
-
-<div id="english">
-
-## About
-
-Professional speaker frequency response analysis and EQ correction tool based on pink noise, featuring real-time frequency analysis, intelligent EQ adjustment suggestions, audio testing, and 5-band speaker diagnostics.
-
-### Key Features
-
-- **Smart Frequency Analysis**: Supports WAV, MP3, FLAC formats, analyzes up to 10 files simultaneously
-- **Dual Algorithm Modes**:
-  - Smooth Optimization: Reduces resonance above 400Hz for natural sound (recommended)
-  - Precise Correction: Strict data-based correction for professional monitoring
-- **Precise EQ Control**: 15-band and 31-band professional EQ using Web Audio API standard biquad peaking filters
-- **Real-time Preview**: Drag to adjust EQ parameters with synchronized chart updates
-- **Audio Testing**: Upload test audio for real-time EQ effect experience with seamless switching
-- **5-Band Diagnosis**: Specialized diagnostics for sub-bass/bass/midrange/treble/air frequencies
-- **Smart Volume Matching**: Intelligent volume compensation based on ISO 226 equal loudness curves
-- **Data Export**: CSV format EQ settings export, compatible with professional audio devices
-
-### Technical Highlights
-
-- **Standardized Algorithms**: Web Audio API standard implementation, compatible with professional audio equipment
-- **Frequency Extension Optimization**: Precise -6dB frequency limit calculation for speaker extension performance evaluation
-- **Human Auditory Model**: ISO 226 equal loudness curve based, ensuring consistent volume across different EQ settings
-- **Lossless Audio Processing**: -12dB pre-attenuation prevents clipping while maintaining audio quality
-
-## Installation
-
-### Requirements
-
-- Python 3.8+
-- Modern browser with Web Audio API support
-- 8GB RAM (recommended)
-
-### Quick Setup
-
-```bash
-# Clone repository
-git clone https://github.com/JasonXie-Code/speaker-freq-optimizer.git
-cd speaker-freq-optimizer
-
-# Create virtual environment
-python -m venv venv
-
-# Activate virtual environment
-# Windows:
-venv\Scripts\activate
-# macOS/Linux:
-source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Start application
-python app.py
-```
-
-Visit http://localhost:8088 to start using
-
-### Docker Deployment (Optional)
-
-```bash
-# Build image
-docker build -t speaker-freq-optimizer .
-
-# Run container
-docker run -p 8088:8088 speaker-freq-optimizer
-```
-
-## Usage Guide
-
-### 1. Audio Analysis
-
-1. Prepare pink noise recording files (WAV/MP3/FLAC format)
-2. Upload 1-10 audio files, system automatically averages them
-3. Select algorithm mode (smooth optimization recommended)
-4. Click "Start Analysis"
-
-### 2. EQ Adjustment
-
-- **Real-time Control**: Drag sliders to adjust frequency band gains (±12dB)
-- **Precise Input**: Double-click value labels for exact numerical input
-- **Quick Actions**: Reset, zero, and export functions
-- **Pagination**: 15-band EQ shows 8 bands/page, 31-band EQ shows 8 bands/page
-
-### 3. Target Frequency Range
-
-Set frequency range for EQ optimization, bands outside range remain unprocessed:
-- Low frequency extension: 20-1000Hz (set according to speaker specs)
-- High frequency extension: 1000-20000Hz (set according to speaker specs)
-
-### 4. Audio Testing
-
-1. Upload test audio file
-2. Select EQ mode: No EQ, 15-band EQ, 31-band EQ
-3. Real-time listening comparison with seamless switching
-4. Automatic volume matching ensures fair comparison
-
-### 5. Data Export
-
-- Export 15-band or 31-band EQ settings individually
-- Export all settings to CSV file
-- Direct import to devices supporting standard EQ formats
-
-## Technical Architecture
-
-### Backend Stack
-
-- **Python Flask**: Web service framework
-- **librosa**: Audio signal processing
-- **scipy**: Scientific computing and filter design
-- **numpy**: Numerical computation
-
-### Frontend Stack
-
-- **Web Audio API**: Real-time audio processing
-- **SVG**: High-quality frequency response chart rendering
-- **Responsive Design**: Desktop and mobile device support
-
-### Core Algorithms
-
-- **Spectrum Analysis**: Welch method power spectral density estimation
-- **EQ Filtering**: Standard biquad peaking filters (IIR)
-- **Volume Compensation**: ISO 226 equal loudness curve based
-- **Smoothing Algorithm**: Adaptive spectrum smoothing to reduce mid-high frequency resonance
-
-## API Documentation
-
-### POST /api/analyze
-Audio analysis endpoint
-
-**Request Parameters:**
-- `audio_files`: List of audio files
-- `enable_smoothing`: Enable smoothing algorithm (optional, default true)
-
-**Response Format:**
-```json
-{
-  "success": true,
-  "eq_suggestions": {
-    "eq_15": [...],
-    "eq_31": [...]
-  },
-  "chart_data": {...},
-  "frequency_limits": {...},
-  "speaker_issues": [...]
-}
-```
-
-### POST /api/reoptimize
-EQ reoptimization endpoint
-
-**Request Parameters:**
-```json
-{
-  "frequencies": [...],
-  "measured_spectrum_diff": [...],
-  "target_low_freq": 20,
-  "target_high_freq": 20000,
-  "enable_smoothing": true
-}
-```
-
-## Contributing
-
-Issues and improvement suggestions are welcome!
-
-### Development Environment Setup
-
-```bash
-# Clone development branch
-git clone -b develop https://github.com/JasonXie-Code/speaker-freq-optimizer.git
-
-# Install development dependencies
-pip install -r requirements-dev.txt
-
-# Run tests
-python -m pytest tests/
-
-# Code formatting
-black . && flake8 .
-```
-
-### Commit Convention
-
-- Feature: `feat: add new feature description`
-- Fix: `fix: fix issue description`
-- Docs: `docs: update documentation`
-- Performance: `perf: performance optimization`
-
-## License
-
-MIT License - see [LICENSE](LICENSE) file for details
-
-## Support
-
-- **Issues**: [GitHub Issues](https://github.com/JasonXie-Code/speaker-freq-optimizer/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/JasonXie-Code/speaker-freq-optimizer/discussions)
-
-</div>
-
----
-
-**⭐ If this project helps you, please consider giving it a star! ⭐**
+[MIT License](LICENSE) · [Report an issue](https://github.com/JasonXie-Code/speaker-freq-optimizer/issues)
